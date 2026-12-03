@@ -8,6 +8,10 @@ class Room:
     width: int
     height: int
 
+    @property
+    def centre(self) -> tuple[int, int]:
+        return (self.x + self.width // 2, self.y + self.height // 2)
+
 @dataclass
 class Map:
     m: int = 80
