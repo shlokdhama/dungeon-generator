@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from map import Map, Room
+from map import Map, Room, pick_room_size
 import random
 
 
@@ -57,7 +57,8 @@ def _partition(region: Region, leaves: list[Region], rng: random.Random,
 
 
 def bsp(map: Map, rng: random.Random | int | None = None, max_depth: int = 5,
-        padding: int = 1, ratio: float = 1.25, spread: float = 0.15) -> tuple[Map, list[Region]]:
+        padding: int = 1, ratio: float = 1.25, spread: float = 0.15,
+        max_aspect: float | None = None) -> tuple[Map, list[Region]]:
     """Binary space partitioning room generation.
 
     rng:       random.Random instance or int seed (same seed -> same map), None = unseeded.
@@ -66,6 +67,7 @@ def bsp(map: Map, rng: random.Random | int | None = None, max_depth: int = 5,
                Rooms in neighbouring leaves are therefore at least 2*padding apart.
     ratio:     a region whose width/height (or height/width) is >= ratio is split across its long side.
     spread:    std-dev of the cut position as a fraction of the valid cut interval.
+    max_aspect: longest room side / shortest side limit (None = no limit).
     Returns (map, leaves).
     """
     if not isinstance(rng, random.Random):
@@ -85,8 +87,8 @@ def bsp(map: Map, rng: random.Random | int | None = None, max_depth: int = 5,
         avail_h = leaf.height - 2 * padding
         if avail_w < map.minw or avail_h < map.minh:
             continue  # too small, stays empty
-        w = rng.randint(map.minw, min(map.maxw, avail_w))
-        h = rng.randint(map.minh, min(map.maxh, avail_h))
+        w, h = pick_room_size(rng, map.minw, min(map.maxw, avail_w),
+                              map.minh, min(map.maxh, avail_h), max_aspect)
         x = rng.randint(leaf.x + padding, leaf.x + leaf.width - padding - w)
         y = rng.randint(leaf.y + padding, leaf.y + leaf.height - padding - h)
         for j in range(h):

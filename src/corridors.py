@@ -91,14 +91,32 @@ def _path(a: Room, b: Room, rng: random.Random) -> list[tuple[int, int]]:
     return horizontal_first if rng.random() < 0.5 else vertical_first
 
 
+def _thicken(path: list[tuple[int, int]], width: int, n: int, m: int) -> list[tuple[int, int]]:
+    """Widen a 1-cell path to `width` cells by stamping a width x width square on each cell,
+    clipped to the grid. width=1 returns the path unchanged."""
+    if width <= 1:
+        return path
+    offs = range(-(width // 2), width - width // 2)
+    seen, out = set(), []
+    for x, y in path:
+        for dy in offs:
+            for dx in offs:
+                c = (x + dx, y + dy)
+                if 0 <= c[0] < n and 0 <= c[1] < m and c not in seen:
+                    seen.add(c)
+                    out.append(c)
+    return out
+
+
 def _hits_other_room(path: list[tuple[int, int]], grid: list[list[int]], a: Room, b: Room) -> bool:
     return any(grid[y][x] == ROOM and not _inside(a, x, y) and not _inside(b, x, y) for x, y in path)
 
 
-def _carve(a: Room, b: Room, grid: list[list[int]], rng: random.Random) -> int:
+def _carve(a: Room, b: Room, grid: list[list[int]], rng: random.Random, width: int = 1) -> int:
     """Carve a corridor between a and b, avoiding third rooms if the other L-bend can.
     Only EMPTY cells are written, so rooms are never overwritten. Returns cells carved."""
-    path = _path(a, b, rng)
+    n, m = len(grid[0]), len(grid)
+    path = _thicken(_path(a, b, rng), width, n, m)
     if _hits_other_room(path, grid, a, b):
         # try the opposite bend; for straight corridors this is just another L
         (ax, ay), (bx, by) = a.centre, b.centre
@@ -107,6 +125,7 @@ def _carve(a: Room, b: Room, grid: list[list[int]], rng: random.Random) -> int:
             _line(ax, ay, ax, by) + _line(ax, by, bx, by)[1:],
         ]
         for alt in options:
+            alt = _thicken(alt, width, n, m)
             if alt != path and not _hits_other_room(alt, grid, a, b):
                 path = alt
                 break
@@ -121,7 +140,7 @@ def _carve(a: Room, b: Room, grid: list[list[int]], rng: random.Random) -> int:
 
 
 def connect(map: Map, rng: random.Random | int | None = None,
-            extra_ratio: float = 0.15) -> tuple[Map, list[tuple[int, int]], list[tuple[int, int]]]:
+            extra_ratio: float = 0.15, width: int = 1) -> tuple[Map, list[tuple[int, int]], list[tuple[int, int]]]:
     """Connect all rooms with corridors (cells set to 1).
 
     1. Kruskal's MST over Manhattan distances between room centres.
@@ -129,6 +148,7 @@ def connect(map: Map, rng: random.Random | int | None = None,
     3. Carve each edge as a straight or L-shaped corridor.
 
     rng: random.Random instance or int seed (same seed -> same corridors), None = unseeded.
+    width: corridor thickness in cells.
     Returns (map, tree_edges, extra_edges) with edges as (room_id, room_id) pairs.
     """
     if not isinstance(rng, random.Random):
@@ -142,7 +162,7 @@ def connect(map: Map, rng: random.Random | int | None = None,
     extra = rejected[:round(extra_ratio * len(tree))]
 
     for _, i, j in tree + extra:
-        _carve(rooms[i], rooms[j], map.grid, rng)
+        _carve(rooms[i], rooms[j], map.grid, rng, width)
 
     ids = lambda es: [(rooms[i].id, rooms[j].id) for _, i, j in es]
     return map, ids(tree), ids(extra)

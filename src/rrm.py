@@ -1,12 +1,17 @@
-from map import Map,Room
+from map import Map,Room,pick_room_size
 import random
 
 
-def rrm(map: Map, rng: random.Random | int | None = None, gap: int = 1) -> tuple[Map, int, int]:
+def rrm(map: Map, rng: random.Random | int | None = None, gap: int = 1,
+        max_rooms: int = 25, max_attempts: int = 100,
+        max_aspect: float | None = None) -> tuple[Map, int, int]:
     """Random room placement.
 
     rng: a random.Random instance, or an int seed (same seed -> same map), or None for a fresh unseeded generator.
     gap: minimum number of empty cells required between any two rooms.
+    max_rooms: stop once this many rooms are placed.
+    max_attempts: stop after this many placement attempts.
+    max_aspect: longest room side / shortest side limit (None = no limit).
     Returns (map, attempts, rejected).
     """
     if not isinstance(rng, random.Random):
@@ -15,9 +20,8 @@ def rrm(map: Map, rng: random.Random | int | None = None, gap: int = 1) -> tuple
     room_id=1
     attempts=0
     rejected=0
-    while(room_id<=25 and attempts<100):
-        w=rng.randint(map.minw,map.maxw)
-        h=rng.randint(map.minh,map.maxh)
+    while(room_id<=max_rooms and attempts<max_attempts):
+        w,h=pick_room_size(rng,map.minw,map.maxw,map.minh,map.maxh,max_aspect)
         x=rng.randint(0,map.n-w)
         y=rng.randint(0,map.m-h)
 

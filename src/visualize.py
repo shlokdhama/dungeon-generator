@@ -1,5 +1,4 @@
 import argparse
-import random
 
 import matplotlib
 matplotlib.use("Agg")
@@ -7,31 +6,17 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import ListedColormap
 from matplotlib.patches import Patch
 
-from map import Map
-from bsp import bsp
-from rrm import rrm
-from corridors import connect, CORRIDOR
+from corridors import CORRIDOR
 
 COLORS = {"empty": "#1b1b22", "corridor": "#c9a227", "room": "#6f8fb3"}
 
 
-def generate(algo: str, seed: int):
-    """Build a dungeon with rooms + corridors. Returns (map, leaves, tree, extra, info)."""
-    rng = random.Random(seed)
-    if algo == "rrm":
-        m, attempts, rejected = rrm(Map(), rng=rng, gap=1)
-        leaves = []
-        info = f"attempts={attempts}  rejected={rejected}"
-    else:
-        m, leaves = bsp(Map(), rng=rng)
-        info = f"leaves={len(leaves)}"
-    m, tree, extra = connect(m, rng=rng)
-    return m, leaves, tree, extra, info
-
-
-def render(algo: str, seed: int, out: str) -> str:
-    m, leaves, tree, extra, info = generate(algo, seed)
+def draw(res, out: str) -> str:
+    """Render an app.Result (rooms, corridors, BSP leaves) to a PNG. Returns the summary line."""
+    m, leaves, cfg = res.map, res.leaves, res.config
     corr = sum(row.count(CORRIDOR) for row in m.grid)
+    info = (f"attempts={res.attempts}  rejected={res.rejected}" if cfg.algo == "rrm"
+            else f"leaves={len(leaves)}")
 
     fig, ax = plt.subplots(figsize=(9, 9.6))
     ax.imshow(m.grid, cmap=ListedColormap([COLORS["empty"], COLORS["corridor"], COLORS["room"]]),
@@ -46,9 +31,10 @@ def render(algo: str, seed: int, out: str) -> str:
         cx, cy = r.centre
         ax.text(cx, cy, str(r.id), ha="center", va="center", fontsize=7, color="white", weight="bold")
 
-    summary = (f"rooms={len(m.rooms)}  {info}  tree edges={len(tree)}  "
-               f"loops={len(extra)}  corridor cells={corr}")
-    ax.set_title(f"{algo.upper()} + Kruskal corridors   seed={seed}\n{summary}", fontsize=10)
+    summary = (f"rooms={len(m.rooms)}  {info}  tree edges={len(res.tree)}  "
+               f"loops={len(res.extra)}  corridor cells={corr}")
+    ax.set_title(f"{cfg.algo.upper()} + Kruskal corridors   {m.n}x{m.m}   seed={cfg.seed}\n{summary}",
+                 fontsize=10)
 
     handles = [Patch(color=COLORS["room"], label="room (2)"),
                Patch(color=COLORS["corridor"], label="corridor (1)"),
@@ -65,12 +51,15 @@ def render(algo: str, seed: int, out: str) -> str:
 
 
 if __name__ == "__main__":
-    p = argparse.ArgumentParser(description="Render a generated dungeon to PNG.")
+    from app import Config, generate
+
+    p = argparse.ArgumentParser(description="Render a generated dungeon (default parameters) to PNG. "
+                                            "Use app.py --image to render with custom parameters.")
     p.add_argument("algo", nargs="?", default="bsp", choices=["bsp", "rrm"])
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("-o", "--out", help="output PNG (default: dungeon_<algo>_seed<seed>.png)")
     args = p.parse_args()
 
     out = args.out or f"dungeon_{args.algo}_seed{args.seed}.png"
-    print(render(args.algo, args.seed, out))
+    print(draw(generate(Config(algo=args.algo, seed=args.seed)), out))
     print(f"saved {out}")
