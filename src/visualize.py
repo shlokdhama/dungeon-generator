@@ -13,9 +13,9 @@ COLORS = {"empty": "#1b1b22", "corridor": "#c9a227", "room": "#6f8fb3"}
 
 def draw(res, out: str) -> str:
     """Render an app.Result (rooms, corridors, BSP leaves) to a PNG. Returns the summary line."""
-    m, leaves, cfg = res.map, res.leaves, res.config
+    m, leaves = res.map, res.leaves
     corr = sum(row.count(CORRIDOR) for row in m.grid)
-    info = (f"attempts={res.attempts}  rejected={res.rejected}" if cfg.algo == "rrm"
+    info = (f"attempts={res.attempts}  rejected={res.rejected}" if res.algo == "rrm"
             else f"leaves={len(leaves)}")
 
     fig, ax = plt.subplots(figsize=(9, 9.6))
@@ -33,7 +33,7 @@ def draw(res, out: str) -> str:
 
     summary = (f"rooms={len(m.rooms)}  {info}  tree edges={len(res.tree)}  "
                f"loops={len(res.extra)}  corridor cells={corr}")
-    ax.set_title(f"{cfg.algo.upper()} + Kruskal corridors   {m.n}x{m.m}   seed={cfg.seed}\n{summary}",
+    ax.set_title(f"{res.algo.upper()} + Kruskal corridors   {m.size}x{m.size}   seed={res.seed}\n{summary}",
                  fontsize=10)
 
     handles = [Patch(color=COLORS["room"], label="room (2)"),
@@ -51,15 +51,20 @@ def draw(res, out: str) -> str:
 
 
 if __name__ == "__main__":
-    from app import Config, generate
+    from app import Inputs, generate
 
-    p = argparse.ArgumentParser(description="Render a generated dungeon (default parameters) to PNG. "
-                                            "Use app.py --image to render with custom parameters.")
-    p.add_argument("algo", nargs="?", default="bsp", choices=["bsp", "rrm"])
-    p.add_argument("--seed", type=int, default=42)
-    p.add_argument("-o", "--out", help="output PNG (default: dungeon_<algo>_seed<seed>.png)")
+    d = Inputs()
+    p = argparse.ArgumentParser(description="Render one generated dungeon to PNG, e.g. to look at a run from runs.csv.")
+    p.add_argument("algo", choices=["bsp", "rrm"])
+    p.add_argument("seed", type=int)
+    p.add_argument("--board-area", type=int, default=d.board_area)
+    p.add_argument("--min-room-area", type=int, default=d.min_room_area)
+    p.add_argument("--max-room-area", type=int, default=d.max_room_area)
+    p.add_argument("--max-depth", type=int, default=d.max_depth)
+    p.add_argument("-o", "--out", help="output PNG (default: dungeon_<algo>_<side>x<side>_seed<seed>.png)")
     args = p.parse_args()
 
-    out = args.out or f"dungeon_{args.algo}_seed{args.seed}.png"
-    print(draw(generate(Config(algo=args.algo, seed=args.seed)), out))
+    inputs = Inputs(args.board_area, args.min_room_area, args.max_room_area, args.max_depth)
+    out = args.out or f"dungeon_{args.algo}_{inputs.board_side}x{inputs.board_side}_seed{args.seed}.png"
+    print(draw(generate(inputs, args.algo, args.seed), out))
     print(f"saved {out}")

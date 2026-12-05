@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from map import Map, Room, pick_room_size
+from map import Map, Room, pick_room_size, min_room_side
 import random
 
 
@@ -57,8 +57,7 @@ def _partition(region: Region, leaves: list[Region], rng: random.Random,
 
 
 def bsp(map: Map, rng: random.Random | int | None = None, max_depth: int = 5,
-        padding: int = 1, ratio: float = 1.25, spread: float = 0.15,
-        max_aspect: float | None = None) -> tuple[Map, list[Region]]:
+        padding: int = 1, ratio: float = 1.25, spread: float = 0.15) -> tuple[Map, list[Region]]:
     """Binary space partitioning room generation.
 
     rng:       random.Random instance or int seed (same seed -> same map), None = unseeded.
@@ -67,15 +66,14 @@ def bsp(map: Map, rng: random.Random | int | None = None, max_depth: int = 5,
                Rooms in neighbouring leaves are therefore at least 2*padding apart.
     ratio:     a region whose width/height (or height/width) is >= ratio is split across its long side.
     spread:    std-dev of the cut position as a fraction of the valid cut interval.
-    max_aspect: longest room side / shortest side limit (None = no limit).
+    Room areas are drawn between map.min_area and map.max_area.
     Returns (map, leaves).
     """
     if not isinstance(rng, random.Random):
         rng = random.Random(rng)
 
-    # smallest region that can still hold a minimum-size room plus padding
-    min_w = map.minw + 2 * padding
-    min_h = map.minh + 2 * padding
+    # smallest region that can still hold a minimum-area square room plus padding
+    min_w = min_h = min_room_side(map.min_area) + 2 * padding
 
     leaves: list[Region] = []
     _partition(Region(0, 0, map.n, map.m, 0), leaves, rng, min_w, min_h, max_depth, ratio, spread)
@@ -85,10 +83,10 @@ def bsp(map: Map, rng: random.Random | int | None = None, max_depth: int = 5,
     for leaf in leaves:
         avail_w = leaf.width - 2 * padding
         avail_h = leaf.height - 2 * padding
-        if avail_w < map.minw or avail_h < map.minh:
+        size = pick_room_size(rng, map.min_area, map.max_area, max(avail_w, 0), max(avail_h, 0))
+        if size is None:
             continue  # too small, stays empty
-        w, h = pick_room_size(rng, map.minw, min(map.maxw, avail_w),
-                              map.minh, min(map.maxh, avail_h), max_aspect)
+        w, h = size
         x = rng.randint(leaf.x + padding, leaf.x + leaf.width - padding - w)
         y = rng.randint(leaf.y + padding, leaf.y + leaf.height - padding - h)
         for j in range(h):

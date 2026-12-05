@@ -1,24 +1,33 @@
-"""Run the dungeon generators with every parameter adjustable, and log each run to a CSV.
+"""Run both dungeon generators (RRM and BSP) and log each run to runs.csv.
 
-Each CSV row is one run: the parameters first, then the outputs measured for those parameters.
+There are exactly four inputs:
+    --board-area      area of the square board, in cells (side = sqrt of this)
+    --min-room-area   smallest room area, in cells
+    --max-room-area   largest room area, in cells
+    --max-depth       BSP recursion depth; also sets RRM's room cap (2 ** max_depth)
+
+Every other setting is a fixed constant below. Each run uses a fresh random seed, which is
+written to the CSV so the run can be reproduced.
+
+Each CSV row is one run of one algorithm: the inputs first, then the measured outputs.
 
 Examples:
-    python src/app.py                                   # one BSP run, seed 42, defaults
-    python src/app.py --algo both --runs 20             # seeds 42..61 for RRM and BSP
-    python src/app.py --algo rrm --width 1600 --height 1600 --min-room-w 10 --max-room-w 500 \
-                  --min-room-h 10 --max-room-h 500 --rrm-max-rooms 100 --rrm-max-attempts 2000
-    python src/app.py --algo bsp --seed 7 --image       # also save a PNG of the map
+    python src/app.py
+    python src/app.py --board-area 2560000 --min-room-area 100 --max-room-area 250000 --max-depth 7
+    python src/app.py --runs 20             # 20 seeds, each run with both algorithms
+    python src/app.py --image               # also save a PNG per run (off by default)
 """
 import argparse
 import csv
+import math
 import os
 import random
 import statistics
 import time
-from dataclasses import dataclass, asdict, fields, replace
+from dataclasses import dataclass, asdict, fields
 from datetime import datetime
 
-from map import Map
+from map import Map, MAX_ROOM_ASPECT, min_room_side
 from rrm import rrm
 from bsp import bsp
 from corridors import connect, CORRIDOR, ROOM
@@ -26,40 +35,51 @@ from corridors import connect, CORRIDOR, ROOM
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(PROJECT_ROOT, "runs.csv")
 
+ALGOS = ("rrm", "bsp")
+
+# ---- fixed settings (not inputs) -------------------------------------------------------
+RRM_GAP = 1                    # empty cells between any two RRM rooms
+RRM_ATTEMPTS_PER_ROOM = 20     # RRM placement attempts = this x room cap
+BSP_PADDING = 1                # empty cells between a BSP room and its region's border
+BSP_SPLIT_RATIO = 1.25         # aspect ratio above which a region is cut across its long side
+BSP_SPLIT_SPREAD = 0.15        # std-dev of cut position, as a fraction of the valid interval
+EXTRA_RATIO = 0.15             # loops added back = this x tree edges
+CORRIDOR_WIDTH = 1
+# -----------------------------------------------------------------------------------------
+
 
 @dataclass
-class Config:
-    algo: str = "bsp"                 # "rrm" or "bsp"
-    seed: int = 42
+class Inputs:
+    board_area: int = 6400
+    min_room_area: int = 36
+    max_room_area: int = 225
+    max_depth: int = 5
 
-    # map
-    width: int = 80
-    height: int = 80
-    min_room_w: int = 6
-    max_room_w: int = 15
-    min_room_h: int = 6
-    max_room_h: int = 15
-    max_aspect: float | None = None   # longest/shortest room side limit, None = no limit
+    @property
+    def board_side(self) -> int:
+        return math.isqrt(self.board_area)
 
-    # RRM
-    rrm_gap: int = 1
-    rrm_max_rooms: int = 25
-    rrm_max_attempts: int = 100
+    @property
+    def rrm_max_rooms(self) -> int:
+        return 2 ** self.max_depth
 
-    # BSP
-    bsp_max_depth: int = 5
-    bsp_padding: int = 1
-    bsp_split_ratio: float = 1.25
-    bsp_split_spread: float = 0.15
-
-    # corridors
-    extra_ratio: float = 0.15
-    corridor_width: int = 1
+    def validate(self) -> None:
+        if self.board_area < 1:
+            raise ValueError("board_area must be positive")
+        if not 1 <= self.min_room_area <= self.max_room_area:
+            raise ValueError("need 1 <= min_room_area <= max_room_area")
+        if self.max_depth < 0:
+            raise ValueError("max_depth must be >= 0")
+        if min_room_side(self.min_room_area) > self.board_side:
+            raise ValueError(f"a room of area {self.min_room_area} cannot fit on a "
+                             f"{self.board_side}x{self.board_side} board")
 
 
 @dataclass
 class Result:
-    config: Config
+    inputs: Inputs
+    algo: str
+    seed: int
     map: Map
     leaves: list
     tree: list
@@ -70,47 +90,43 @@ class Result:
     corridor_seconds: float
 
 
-# parameters that only apply to one algorithm; left blank in the CSV for the other
-_ALGO_ONLY = {"rrm": ("bsp_",), "bsp": ("rrm_",)}
-
 OUTPUT_FIELDS = [
-    "rooms", "attempts", "rejected", "leaves",
+    "board_side", "rooms", "rrm_room_cap", "attempts", "rejected", "leaves",
     "tree_edges", "loops", "dead_ends",
     "room_cells", "corridor_cells", "room_pct", "walkable_pct",
-    "mean_room_area", "median_room_area", "min_room_area", "max_room_area", "mean_room_aspect",
-    "mean_corridor_edge_len", "gen_seconds", "corridor_seconds",
+    "mean_room_area", "median_room_area", "min_room_area_seen", "max_room_area_seen",
+    "mean_room_aspect", "mean_corridor_edge_len", "gen_seconds", "corridor_seconds",
 ]
-CSV_FIELDS = ["timestamp"] + [f.name for f in fields(Config)] + OUTPUT_FIELDS
+CSV_FIELDS = ["timestamp", "algo", "seed"] + [f.name for f in fields(Inputs)] + OUTPUT_FIELDS
 
 
-def generate(cfg: Config) -> Result:
-    if cfg.algo not in ("rrm", "bsp"):
-        raise ValueError(f"unknown algo {cfg.algo!r}")
-    rng = random.Random(cfg.seed)
-    m = Map(m=cfg.height, n=cfg.width,
-            minw=cfg.min_room_w, maxw=cfg.max_room_w,
-            minh=cfg.min_room_h, maxh=cfg.max_room_h)
+def generate(inputs: Inputs, algo: str, seed: int) -> Result:
+    if algo not in ALGOS:
+        raise ValueError(f"unknown algo {algo!r}")
+    inputs.validate()
+    rng = random.Random(seed)
+    m = Map(size=inputs.board_side, min_area=inputs.min_room_area, max_area=inputs.max_room_area)
 
     t0 = time.perf_counter()
     attempts = rejected = None
     leaves = []
-    if cfg.algo == "rrm":
-        m, attempts, rejected = rrm(m, rng=rng, gap=cfg.rrm_gap, max_rooms=cfg.rrm_max_rooms,
-                                    max_attempts=cfg.rrm_max_attempts, max_aspect=cfg.max_aspect)
+    if algo == "rrm":
+        cap = inputs.rrm_max_rooms
+        m, attempts, rejected = rrm(m, rng=rng, gap=RRM_GAP, max_rooms=cap,
+                                    max_attempts=RRM_ATTEMPTS_PER_ROOM * cap)
     else:
-        m, leaves = bsp(m, rng=rng, max_depth=cfg.bsp_max_depth, padding=cfg.bsp_padding,
-                        ratio=cfg.bsp_split_ratio, spread=cfg.bsp_split_spread,
-                        max_aspect=cfg.max_aspect)
+        m, leaves = bsp(m, rng=rng, max_depth=inputs.max_depth, padding=BSP_PADDING,
+                        ratio=BSP_SPLIT_RATIO, spread=BSP_SPLIT_SPREAD)
     t1 = time.perf_counter()
-    m, tree, extra = connect(m, rng=rng, extra_ratio=cfg.extra_ratio, width=cfg.corridor_width)
+    m, tree, extra = connect(m, rng=rng, extra_ratio=EXTRA_RATIO, width=CORRIDOR_WIDTH)
     t2 = time.perf_counter()
 
-    return Result(cfg, m, leaves, tree, extra, attempts, rejected, t1 - t0, t2 - t1)
+    return Result(inputs, algo, seed, m, leaves, tree, extra, attempts, rejected, t1 - t0, t2 - t1)
 
 
 def measure(res: Result) -> dict:
     m = res.map
-    total = m.n * m.m
+    total = m.size * m.size
     room_cells = sum(row.count(ROOM) for row in m.grid)
     corridor_cells = sum(row.count(CORRIDOR) for row in m.grid)
 
@@ -119,7 +135,7 @@ def measure(res: Result) -> dict:
         degree[a] += 1
         degree[b] += 1
 
-    areas = [r.width * r.height for r in m.rooms]
+    areas = [r.area for r in m.rooms]
     aspects = [max(r.width, r.height) / min(r.width, r.height) for r in m.rooms]
     by_id = {r.id: r for r in m.rooms}
     edge_lens = [abs(by_id[a].centre[0] - by_id[b].centre[0]) + abs(by_id[a].centre[1] - by_id[b].centre[1])
@@ -128,10 +144,12 @@ def measure(res: Result) -> dict:
     def mean(v): return round(statistics.mean(v), 3) if v else ""
 
     return {
+        "board_side": m.size,
         "rooms": len(m.rooms),
+        "rrm_room_cap": res.inputs.rrm_max_rooms if res.algo == "rrm" else "",
         "attempts": "" if res.attempts is None else res.attempts,
         "rejected": "" if res.rejected is None else res.rejected,
-        "leaves": len(res.leaves) if res.config.algo == "bsp" else "",
+        "leaves": len(res.leaves) if res.algo == "bsp" else "",
         "tree_edges": len(res.tree),
         "loops": len(res.extra),
         "dead_ends": sum(1 for d in degree.values() if d == 1),
@@ -141,8 +159,8 @@ def measure(res: Result) -> dict:
         "walkable_pct": round(100 * (room_cells + corridor_cells) / total, 3),
         "mean_room_area": mean(areas),
         "median_room_area": statistics.median(areas) if areas else "",
-        "min_room_area": min(areas) if areas else "",
-        "max_room_area": max(areas) if areas else "",
+        "min_room_area_seen": min(areas) if areas else "",
+        "max_room_area_seen": max(areas) if areas else "",
         "mean_room_aspect": mean(aspects),
         "mean_corridor_edge_len": mean(edge_lens),
         "gen_seconds": round(res.gen_seconds, 4),
@@ -163,64 +181,64 @@ def init_csv(path: str = CSV_PATH) -> None:
         csv.writer(f).writerow(CSV_FIELDS)
 
 
-def log_run(cfg: Config, outputs: dict, path: str = CSV_PATH) -> None:
-    params = asdict(cfg)
-    for prefix in _ALGO_ONLY[cfg.algo]:
-        for k in params:
-            if k.startswith(prefix):
-                params[k] = ""
-    if params["max_aspect"] is None:
-        params["max_aspect"] = ""
-    row = {"timestamp": datetime.now().isoformat(timespec="seconds"), **params, **outputs}
+def log_run(res: Result, outputs: dict, path: str = CSV_PATH) -> None:
+    row = {"timestamp": datetime.now().isoformat(timespec="seconds"),
+           "algo": res.algo, "seed": res.seed, **asdict(res.inputs), **outputs}
     with open(path, "a", newline="") as f:
         csv.DictWriter(f, fieldnames=CSV_FIELDS).writerow(row)
 
 
-def run(cfg: Config, csv_path: str | None = CSV_PATH, image: bool = False) -> dict:
-    """Generate one dungeon, append its parameters + outputs to the CSV, optionally save a PNG."""
-    res = generate(cfg)
-    outputs = measure(res)
-    if csv_path:
-        init_csv(csv_path)
-        log_run(cfg, outputs, csv_path)
-    if image:
-        import visualize
-        out = f"dungeon_{cfg.algo}_{cfg.width}x{cfg.height}_seed{cfg.seed}.png"
-        visualize.draw(res, out)
-        outputs["image"] = out
-    return outputs
+def run(inputs: Inputs, seed: int | None = None, csv_path: str | None = CSV_PATH,
+        image: bool = False) -> list[dict]:
+    """Run RRM and BSP once each with the same inputs and seed; log both to the CSV."""
+    if seed is None:
+        seed = random.SystemRandom().randrange(2 ** 32)
+    results = []
+    for algo in ALGOS:
+        res = generate(inputs, algo, seed)
+        outputs = measure(res)
+        if csv_path:
+            init_csv(csv_path)
+            log_run(res, outputs, csv_path)
+        if image:
+            import visualize
+            out = f"dungeon_{algo}_{inputs.board_side}x{inputs.board_side}_seed{seed}.png"
+            visualize.draw(res, out)
+            outputs["image"] = out
+        results.append({"algo": algo, "seed": seed, **outputs})
+    return results
 
 
 def _parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="Generate dungeons and log runs to CSV.")
-    defaults = Config()
-    for f in fields(Config):
-        flag = "--" + f.name.replace("_", "-")
-        default = getattr(defaults, f.name)
-        if f.name == "algo":
-            p.add_argument(flag, default=default, choices=["rrm", "bsp", "both"])
-        elif f.name == "max_aspect":
-            p.add_argument(flag, type=float, default=None, help="default: no limit")
-        else:
-            p.add_argument(flag, type=type(default), default=default, help=f"default: {default}")
-    p.add_argument("--runs", type=int, default=1, help="number of seeds to run, starting at --seed")
-    p.add_argument("--csv", default=CSV_PATH, help="CSV file to append to (default: runs.csv)")
-    p.add_argument("--no-csv", action="store_true", help="don't log to the CSV")
-    p.add_argument("--image", action="store_true", help="save a PNG for each run")
+    d = Inputs()
+    p = argparse.ArgumentParser(description="Generate dungeons with RRM and BSP and log runs to runs.csv.")
+    p.add_argument("--board-area", type=int, default=d.board_area,
+                   help=f"area of the square board in cells (default {d.board_area})")
+    p.add_argument("--min-room-area", type=int, default=d.min_room_area,
+                   help=f"smallest room area in cells (default {d.min_room_area})")
+    p.add_argument("--max-room-area", type=int, default=d.max_room_area,
+                   help=f"largest room area in cells (default {d.max_room_area})")
+    p.add_argument("--max-depth", type=int, default=d.max_depth,
+                   help=f"BSP max depth; RRM room cap is 2**max_depth (default {d.max_depth})")
+    p.add_argument("--runs", type=int, default=1, help="how many times to run (new seed each time)")
+    p.add_argument("--image", action="store_true", help="also save a PNG per run (off by default)")
     return p
 
 
 if __name__ == "__main__":
     args = _parser().parse_args()
-    base = Config(**{f.name: getattr(args, f.name) for f in fields(Config)})
-    algos = ["rrm", "bsp"] if args.algo == "both" else [args.algo]
-    csv_path = None if args.no_csv else args.csv
+    inputs = Inputs(args.board_area, args.min_room_area, args.max_room_area, args.max_depth)
+    try:
+        inputs.validate()
+    except ValueError as e:
+        raise SystemExit(f"invalid inputs: {e}")
+    if inputs.board_side ** 2 != inputs.board_area:
+        print(f"note: {inputs.board_area} is not a perfect square; using a "
+              f"{inputs.board_side}x{inputs.board_side} board ({inputs.board_side ** 2} cells)")
 
-    for algo in algos:
-        for seed in range(base.seed, base.seed + args.runs):
-            out = run(replace(base, algo=algo, seed=seed), csv_path, args.image)
-            print(f"{algo} seed={seed}: rooms={out['rooms']} room%={out['room_pct']} "
+    for _ in range(args.runs):
+        for out in run(inputs, image=args.image):
+            print(f"{out['algo']} seed={out['seed']}: rooms={out['rooms']} room%={out['room_pct']} "
                   f"walkable%={out['walkable_pct']} corridors={out['corridor_cells']} "
                   f"dead_ends={out['dead_ends']}" + (f" -> {out['image']}" if "image" in out else ""))
-    if csv_path:
-        print(f"logged {len(algos) * args.runs} run(s) to {csv_path}")
+    print(f"logged {len(ALGOS) * args.runs} row(s) to {CSV_PATH}")
