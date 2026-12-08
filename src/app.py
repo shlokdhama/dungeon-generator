@@ -19,6 +19,7 @@ Examples:
 """
 import argparse
 import csv
+import heapq
 import math
 import os
 import random
@@ -27,7 +28,7 @@ import time
 from dataclasses import dataclass, asdict, fields
 from datetime import datetime
 
-from map import Map, MAX_ROOM_ASPECT, min_room_side
+from map import Map, MAX_ROOM_ASPECT, min_room_side, _size_options
 from rrm import rrm
 from bsp import bsp
 from corridors import connect, CORRIDOR, ROOM
@@ -91,13 +92,24 @@ class Result:
 
 
 OUTPUT_FIELDS = [
-    "board_side", "rooms", "rrm_room_cap", "attempts", "rejected", "leaves",
+    "board_side",
+    # room count
+    "rooms", "room_cap", "room_fill", "attempts", "rejected", "rejection_rate", "leaves",
+    # walkable ratio
+    "room_cells", "corridor_cells", "room_pct", "corridor_pct", "walkable_pct",
+    # path length (room graph: corridors weighted by Manhattan distance between room centres)
+    "avg_path_len", "avg_path_len_norm", "max_path_len", "mean_corridor_edge_len",
+    # runtime
+    "gen_seconds", "corridor_seconds", "total_seconds",
+    # layout
     "tree_edges", "loops", "dead_ends",
-    "room_cells", "corridor_cells", "room_pct", "walkable_pct",
     "mean_room_area", "median_room_area", "min_room_area_seen", "max_room_area_seen",
-    "mean_room_aspect", "mean_corridor_edge_len", "gen_seconds", "corridor_seconds",
+    "mean_room_aspect", "room_spread_cv",
 ]
-CSV_FIELDS = ["timestamp", "algo", "seed"] + [f.name for f in fields(Inputs)] + OUTPUT_FIELDS
+CSV_FIELDS = (["timestamp", "experiment", "varied_input", "algo", "seed"]
+              + [f.name for f in fields(Inputs)] + OUTPUT_FIELDS)
+
+EVENNESS_BLOCKS = 4   # room_spread_cv splits the board into this many x this many blocks
 
 
 def generate(inputs: Inputs, algo: str, seed: int) -> Result:
@@ -107,6 +119,8 @@ def generate(inputs: Inputs, algo: str, seed: int) -> Result:
     rng = random.Random(seed)
     m = Map(size=inputs.board_side, min_area=inputs.min_room_area, max_area=inputs.max_room_area)
 
+    # start every run with an empty room-size cache, so runtime doesn't depend on earlier runs
+    _size_options.cache_clear()
     t0 = time.perf_counter()
     attempts = rejected = None
     leaves = []
@@ -124,6 +138,42 @@ def generate(inputs: Inputs, algo: str, seed: int) -> Result:
     return Result(inputs, algo, seed, m, leaves, tree, extra, attempts, rejected, t1 - t0, t2 - t1)
 
 
+def _shortest_paths(n: int, edges: list[tuple[int, int, int]]) -> list[list[float]]:
+    """All-pairs shortest path lengths (Dijkstra from every node) on an undirected weighted graph."""
+    adj = [[] for _ in range(n)]
+    for a, b, w in edges:
+        adj[a].append((b, w))
+        adj[b].append((a, w))
+    out = []
+    for src in range(n):
+        dist = [math.inf] * n
+        dist[src] = 0
+        heap = [(0, src)]
+        while heap:
+            d, u = heapq.heappop(heap)
+            if d > dist[u]:
+                continue
+            for v, w in adj[u]:
+                if d + w < dist[v]:
+                    dist[v] = d + w
+                    heapq.heappush(heap, (d + w, v))
+        out.append(dist)
+    return out
+
+
+def _room_spread_cv(m: Map, k: int = EVENNESS_BLOCKS) -> float | str:
+    """Coefficient of variation of room cells across a k x k grid of blocks.
+    0 = room area spread perfectly evenly over the board; higher = more clustered."""
+    blocks = [0] * (k * k)
+    xs = [m.size * i // k for i in range(k + 1)]
+    for y, row in enumerate(m.grid):
+        by = y * k // m.size
+        for bx in range(k):
+            blocks[by * k + bx] += row[xs[bx]:xs[bx + 1]].count(ROOM)
+    mean = statistics.mean(blocks)
+    return round(statistics.pstdev(blocks) / mean, 4) if mean else ""
+
+
 def measure(res: Result) -> dict:
     m = res.map
     total = m.size * m.size
@@ -138,33 +188,49 @@ def measure(res: Result) -> dict:
     areas = [r.area for r in m.rooms]
     aspects = [max(r.width, r.height) / min(r.width, r.height) for r in m.rooms]
     by_id = {r.id: r for r in m.rooms}
+    edges = res.tree + res.extra
     edge_lens = [abs(by_id[a].centre[0] - by_id[b].centre[0]) + abs(by_id[a].centre[1] - by_id[b].centre[1])
-                 for a, b in res.tree + res.extra]
+                 for a, b in edges]
+
+    # path length between every pair of rooms, walking along corridors
+    index = {r.id: i for i, r in enumerate(m.rooms)}
+    dist = _shortest_paths(len(m.rooms), [(index[a], index[b], w) for (a, b), w in zip(edges, edge_lens)])
+    pair_lens = [dist[i][j] for i in range(len(m.rooms)) for j in range(i + 1, len(m.rooms))]
+
+    cap = 2 ** res.inputs.max_depth
 
     def mean(v): return round(statistics.mean(v), 3) if v else ""
 
     return {
         "board_side": m.size,
         "rooms": len(m.rooms),
-        "rrm_room_cap": res.inputs.rrm_max_rooms if res.algo == "rrm" else "",
+        "room_cap": cap,
+        "room_fill": round(len(m.rooms) / cap, 4),
         "attempts": "" if res.attempts is None else res.attempts,
         "rejected": "" if res.rejected is None else res.rejected,
+        "rejection_rate": round(res.rejected / res.attempts, 4) if res.attempts else "",
         "leaves": len(res.leaves) if res.algo == "bsp" else "",
-        "tree_edges": len(res.tree),
-        "loops": len(res.extra),
-        "dead_ends": sum(1 for d in degree.values() if d == 1),
         "room_cells": room_cells,
         "corridor_cells": corridor_cells,
         "room_pct": round(100 * room_cells / total, 3),
+        "corridor_pct": round(100 * corridor_cells / total, 3),
         "walkable_pct": round(100 * (room_cells + corridor_cells) / total, 3),
+        "avg_path_len": mean(pair_lens),
+        "avg_path_len_norm": round(statistics.mean(pair_lens) / m.size, 4) if pair_lens else "",
+        "max_path_len": max(pair_lens) if pair_lens else "",
+        "mean_corridor_edge_len": mean(edge_lens),
+        "gen_seconds": round(res.gen_seconds, 5),
+        "corridor_seconds": round(res.corridor_seconds, 5),
+        "total_seconds": round(res.gen_seconds + res.corridor_seconds, 5),
+        "tree_edges": len(res.tree),
+        "loops": len(res.extra),
+        "dead_ends": sum(1 for d in degree.values() if d == 1),
         "mean_room_area": mean(areas),
         "median_room_area": statistics.median(areas) if areas else "",
         "min_room_area_seen": min(areas) if areas else "",
         "max_room_area_seen": max(areas) if areas else "",
         "mean_room_aspect": mean(aspects),
-        "mean_corridor_edge_len": mean(edge_lens),
-        "gen_seconds": round(res.gen_seconds, 4),
-        "corridor_seconds": round(res.corridor_seconds, 4),
+        "room_spread_cv": _room_spread_cv(m),
     }
 
 
@@ -175,21 +241,23 @@ def init_csv(path: str = CSV_PATH) -> None:
             header = next(csv.reader(f), [])
         if header != CSV_FIELDS:
             raise SystemExit(f"{path} has a different header than this version of app.py; "
-                             f"move it aside or pass --csv with a new file name.")
+                             f"rename or move it aside, then run again.")
         return
     with open(path, "w", newline="") as f:
         csv.writer(f).writerow(CSV_FIELDS)
 
 
-def log_run(res: Result, outputs: dict, path: str = CSV_PATH) -> None:
+def log_run(res: Result, outputs: dict, path: str = CSV_PATH,
+            experiment: str = "manual", varied_input: str = "") -> None:
     row = {"timestamp": datetime.now().isoformat(timespec="seconds"),
+           "experiment": experiment, "varied_input": varied_input,
            "algo": res.algo, "seed": res.seed, **asdict(res.inputs), **outputs}
     with open(path, "a", newline="") as f:
         csv.DictWriter(f, fieldnames=CSV_FIELDS).writerow(row)
 
 
 def run(inputs: Inputs, seed: int | None = None, csv_path: str | None = CSV_PATH,
-        image: bool = False) -> list[dict]:
+        image: bool = False, experiment: str = "manual", varied_input: str = "") -> list[dict]:
     """Run RRM and BSP once each with the same inputs and seed; log both to the CSV."""
     if seed is None:
         seed = random.SystemRandom().randrange(2 ** 32)
@@ -199,7 +267,7 @@ def run(inputs: Inputs, seed: int | None = None, csv_path: str | None = CSV_PATH
         outputs = measure(res)
         if csv_path:
             init_csv(csv_path)
-            log_run(res, outputs, csv_path)
+            log_run(res, outputs, csv_path, experiment, varied_input)
         if image:
             import visualize
             out = f"dungeon_{algo}_{inputs.board_side}x{inputs.board_side}_seed{seed}.png"

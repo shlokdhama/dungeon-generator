@@ -1,1 +1,0 @@
-timestamp,algo,seed,board_area,min_room_area,max_room_area,max_depth,board_side,rooms,rrm_room_cap,attempts,rejected,leaves,tree_edges,loops,dead_ends,room_cells,corridor_cells,room_pct,walkable_pct,mean_room_area,median_room_area,min_room_area_seen,max_room_area_seen,mean_room_aspect,mean_corridor_edge_len,gen_seconds,corridor_seconds

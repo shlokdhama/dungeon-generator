@@ -1,0 +1,97 @@
+A. 300 fresh seeds per setting. cv = sd/mean. p(spread): Brown-Forsythe, p(mean): Welch t-test
+
+baseline
+  rooms              RRM  32.973 sd  2.704 cv  8.2% | BSP  50.423 sd  5.471 cv 10.9% | p(spread) 5.6e-25  p(mean) 2.6e-181
+  walkable_pct       RRM  49.738 sd  2.522 cv  5.1% | BSP  45.459 sd  2.437 cv  5.4% | p(spread) 0.46  p(mean) 1.9e-74
+  avg_path_len_norm  RRM   1.163 sd  0.150 cv 12.9% | BSP   1.176 sd  0.140 cv 11.9% | p(spread) 0.034  p(mean) 0.29
+  room_spread_cv     RRM   0.219 sd  0.039 cv 17.8% | BSP   0.177 sd  0.045 cv 25.4% | p(spread) 0.041  p(mean) 1e-30
+  median runtime     RRM 9.75 ms | BSP 3.65 ms
+  mean room area     RRM 94 | BSP 55
+
+depth 5
+  rooms              RRM  29.200 sd  2.115 cv  7.2% | BSP  30.973 sd  1.514 cv  4.9% | p(spread) 5.5e-14  p(mean) 8.8e-29
+  walkable_pct       RRM  46.532 sd  2.609 cv  5.6% | BSP  38.253 sd  3.110 cv  8.1% | p(spread) 0.0064  p(mean) 1e-146
+  avg_path_len_norm  RRM   1.126 sd  0.150 cv 13.3% | BSP   1.072 sd  0.124 cv 11.5% | p(spread) 0.00064  p(mean) 2e-06
+  room_spread_cv     RRM   0.250 sd  0.044 cv 17.7% | BSP   0.309 sd  0.066 cv 21.3% | p(spread) 5.4e-07  p(mean) 2.6e-33
+  median runtime     RRM 4.23 ms | BSP 1.49 ms
+  mean room area     RRM 99 | BSP 74
+
+depth 8
+  rooms              RRM  39.380 sd  2.980 cv  7.6% | BSP  56.413 sd  4.112 cv  7.3% | p(spread) 1.1e-06  p(mean) 1e-235
+  walkable_pct       RRM  54.612 sd  2.290 cv  4.2% | BSP  47.411 sd  1.838 cv  3.9% | p(spread) 0.00013  p(mean) 6.6e-179
+  avg_path_len_norm  RRM   1.177 sd  0.147 cv 12.5% | BSP   1.178 sd  0.155 cv 13.1% | p(spread) 0.72  p(mean) 0.89
+  room_spread_cv     RRM   0.177 sd  0.032 cv 18.2% | BSP   0.147 sd  0.032 cv 21.9% | p(spread) 0.8  p(mean) 2.5e-27
+  median runtime     RRM 24.11 ms | BSP 3.23 ms
+  mean room area     RRM 86 | BSP 51
+
+side 48
+  rooms              RRM  13.450 sd  1.624 cv 12.1% | BSP  18.947 sd  2.402 cv 12.7% | p(spread) 3.6e-07  p(mean) 2.2e-129
+  walkable_pct       RRM  52.889 sd  3.908 cv  7.4% | BSP  46.151 sd  3.354 cv  7.3% | p(spread) 0.044  p(mean) 4.7e-82
+  avg_path_len_norm  RRM   0.986 sd  0.127 cv 12.9% | BSP   1.015 sd  0.121 cv 11.9% | p(spread) 0.39  p(mean) 0.0052
+  room_spread_cv     RRM   0.317 sd  0.054 cv 17.0% | BSP   0.243 sd  0.047 cv 19.5% | p(spread) 0.0049  p(mean) 2.5e-57
+  median runtime     RRM 5.71 ms | BSP 0.69 ms
+  mean room area     RRM 89 | BSP 53
+
+max area 900
+  rooms              RRM  21.120 sd  3.793 cv 18.0% | BSP  50.423 sd  5.471 cv 10.9% | p(spread) 3.9e-09  p(mean) 1.2e-288
+  walkable_pct       RRM  53.970 sd  4.036 cv  7.5% | BSP  45.512 sd  2.379 cv  5.2% | p(spread) 4.4e-16  p(mean) 2.8e-118
+  avg_path_len_norm  RRM   1.080 sd  0.143 cv 13.3% | BSP   1.176 sd  0.140 cv 11.9% | p(spread) 0.27  p(mean) 6.9e-16
+  room_spread_cv     RRM   0.325 sd  0.057 cv 17.4% | BSP   0.177 sd  0.045 cv 25.3% | p(spread) 6.1e-05  p(mean) 1.1e-145
+  median runtime     RRM 6.68 ms | BSP 2.67 ms
+  mean room area     RRM 166 | BSP 55
+
+min area 100
+  rooms              RRM  20.570 sd  1.505 cv  7.3% | BSP  23.403 sd  3.163 cv 13.5% | p(spread) 9.9e-22  p(mean) 5.8e-37
+  walkable_pct       RRM  50.400 sd  2.774 cv  5.5% | BSP  50.777 sd  3.986 cv  7.9% | p(spread) 5.4e-09  p(mean) 0.18
+  avg_path_len_norm  RRM   1.018 sd  0.117 cv 11.5% | BSP   1.019 sd  0.129 cv 12.7% | p(spread) 0.092  p(mean) 0.9
+  room_spread_cv     RRM   0.231 sd  0.043 cv 18.7% | BSP   0.209 sd  0.042 cv 20.0% | p(spread) 0.74  p(mean) 2.6e-10
+  median runtime     RRM 6.89 ms | BSP 1.16 ms
+  mean room area     RRM 154 | BSP 136
+  BSP regions: runs  [(16, 1), (17, 5), (18, 14), (19, 10), (20, 20), (21, 31), (22, 45), (23, 38), (24, 28), (25, 41), (26, 16), (27, 19), (28, 13), (29, 3), (30, 13), (32, 3)]
+
+min area 144
+  rooms              RRM  17.737 sd  1.202 cv  6.8% | BSP  17.083 sd  1.496 cv  8.8% | p(spread) 0.018  p(mean) 6.3e-09
+  walkable_pct       RRM  50.826 sd  3.208 cv  6.3% | BSP  48.066 sd  3.405 cv  7.1% | p(spread) 0.58  p(mean) 1.1e-22
+  avg_path_len_norm  RRM   0.985 sd  0.106 cv 10.8% | BSP   1.014 sd  0.103 cv 10.2% | p(spread) 0.94  p(mean) 0.00068
+  room_spread_cv     RRM   0.250 sd  0.043 cv 17.3% | BSP   0.204 sd  0.056 cv 27.3% | p(spread) 0.0026  p(mean) 6.8e-27
+  median runtime     RRM 6.69 ms | BSP 0.88 ms
+  mean room area     RRM 180 | BSP 175
+  BSP regions: runs  [(12, 1), (14, 3), (15, 1), (16, 151), (17, 35), (18, 66), (19, 14), (20, 20), (21, 7), (22, 2)]
+
+
+B. RRM attempt budget at the baseline board, 60 seeds (attempts = attempts per room x room cap)
+  cap  64  attempts    320: rooms 26.2  walkable 43.6%  median runtime 3.12 ms
+  cap  64  attempts   1280: rooms 33.1  walkable 49.6%  median runtime 8.55 ms
+  cap  64  attempts   5120: rooms 39.3  walkable 54.4%  median runtime 24.52 ms
+  cap  64  attempts  20480: rooms 44.1  walkable 57.7%  median runtime 92.05 ms
+  cap 256  attempts   1280: rooms 33.1  walkable 49.6%  median runtime 7.46 ms
+  cap 256  attempts   5120: rooms 39.3  walkable 54.4%  median runtime 24.08 ms
+
+
+C. RRM: mean area of proposed vs accepted rooms, 60 seeds
+  max area  225: proposed 140  accepted 93  (first five 127, last five 55)
+  max area  900: proposed 506  accepted 153  (first five 358, last five 66)
+  max area 1600: proposed 867  accepted 184  (first five 436, last five 66)
+
+
+D. BSP: region area vs room area, 60 seeds
+  min   4 max  225: mean region 101 (largest 480)  mean room 25  rooms fill 25% of regions
+  min  36 max  225: mean region 127 (largest 425)  mean room 54  rooms fill 42% of regions
+  min  36 max 1600: mean region 127 (largest 425)  mean room 54  rooms fill 42% of regions
+  min 100 max  225: mean region 273 (largest 529)  mean room 135  rooms fill 49% of regions
+
+
+E. Where the time goes, median ms over 20 seeds (instrumented, so slower than the logged runs)
+  side   80 RRM: listing room shapes  0.04  rest of room generation  6.70  corridors  1.12
+  side   80 BSP: listing room shapes  0.21  rest of room generation  0.63  corridors  2.39
+  side  256 RRM: listing room shapes  0.15  rest of room generation  2.08  corridors  4.84
+  side  256 BSP: listing room shapes  1.25  rest of room generation  1.40  corridors  5.84
+  side 1024 RRM: listing room shapes  0.55  rest of room generation  2.16  corridors  8.42
+  side 1024 BSP: listing room shapes  3.72  rest of room generation  1.40  corridors  7.75
+  side 2048 RRM: listing room shapes  0.96  rest of room generation  1.90  corridors  9.74
+  side 2048 BSP: listing room shapes  7.08  rest of room generation  1.37  corridors 13.06
+
+
+F. Room-graph path length vs walking distance on the grid, baseline, 30 seeds
+  RRM: graph 95.7  grid 93.9  mean ratio 1.021  correlation 0.948
+  BSP: graph 94.0  grid 97.4  mean ratio 0.966  correlation 0.952

@@ -1,0 +1,82 @@
+rows in CSV: 2160   unique (algo, seed, inputs) runs: 1980
+  note: 180 rows repeat the baseline setting, which appears in all four sweeps with the same seeds (deterministic, so identical). Deduped for distributions.
+
+baseline setting, 30 seeds per algorithm:
+  metric                         RRM mean      sd   BSP mean      sd   overlap
+  Room count                         33.1     2.3       49.9     3.8      none
+  Walkable (% of board)              48.9    2.47       45.1    2.87       yes
+  Avg path length / board side        1.2   0.147       1.18   0.125       yes
+  Runtime (ms)                       5.84    1.39       2.54   0.778       yes
+
+== board_area (mean +/- sd over 30 seeds; ms = median; uneven = room_spread_cv, lower is more even)
+    value |    rooms RRM    rooms BSP |   walk% RRM   walk% BSP | path RRM path BSP |  ms RRM  ms BSP | uneven RRM    BSP
+     1024 |    6.9+-1.2    10.2+-1.6  |  53.6+-6.4   50.0+-4.3  |    0.871    0.872 |    4.46    0.28 |      0.423  0.349
+     2304 |   13.5+-2.0    19.0+-2.5  |  52.4+-3.8   46.8+-3.5  |    0.989    0.987 |    4.21    0.55 |      0.319  0.233
+     4096 |   22.4+-2.2    36.1+-2.8  |  51.3+-3.2   47.2+-1.9  |    1.078    1.091 |    4.93    1.30 |      0.248  0.212
+     6400 |   33.1+-2.3    49.9+-3.8  |  48.9+-2.5   45.1+-2.9  |    1.196    1.175 |    5.55    2.36 |      0.235  0.181
+    16384 |   64.0+-0.0    61.8+-2.3  |  42.5+-2.4   33.7+-2.3  |    1.263    1.208 |    5.87    3.30 |      0.190  0.295
+    36864 |   64.0+-0.0    63.7+-1.0  |  23.4+-1.1   21.4+-1.9  |    1.256    1.215 |    4.00    3.57 |      0.311  0.414
+    65536 |   64.0+-0.0    63.9+-0.4  |  14.4+-0.7   14.0+-0.9  |    1.318    1.227 |    4.18    4.62 |      0.379  0.515
+   147456 |   64.0+-0.0    64.0+-0.0  |   7.1+-0.3    7.2+-0.4  |    1.255    1.263 |    4.73    7.03 |      0.443  0.537
+   262144 |   64.0+-0.0    64.0+-0.0  |   4.4+-0.2    4.5+-0.2  |    1.224    1.275 |    5.45    7.38 |      0.525  0.553
+  1048576 |   64.0+-0.0    64.0+-0.0  |   1.5+-0.1    1.5+-0.1  |    1.254    1.243 |    8.21   13.49 |      0.542  0.600
+  4194304 |   64.0+-0.0    64.0+-0.0  |   0.5+-0.0    0.6+-0.0  |    1.273    1.258 |    9.89   16.51 |      0.555  0.579
+
+== min_room_area (mean +/- sd over 30 seeds; ms = median; uneven = room_spread_cv, lower is more even)
+    value |    rooms RRM    rooms BSP |   walk% RRM   walk% BSP | path RRM path BSP |  ms RRM  ms BSP | uneven RRM    BSP
+        4 |   63.5+-1.5    63.7+-0.7  |  46.9+-3.3   30.2+-2.4  |    1.250    1.192 |    6.17    3.21 |      0.254  0.378
+        9 |   53.8+-4.6    62.3+-2.1  |  48.6+-2.6   32.7+-2.3  |    1.301    1.215 |    6.56    2.85 |      0.235  0.312
+       16 |   49.8+-4.6    59.8+-3.8  |  49.0+-2.4   35.7+-2.1  |    1.281    1.198 |    6.11    2.56 |      0.213  0.261
+       25 |   40.6+-3.6    55.2+-4.9  |  49.3+-2.0   39.7+-2.5  |    1.188    1.198 |    6.07    2.27 |      0.200  0.220
+       36 |   33.1+-2.3    49.9+-3.8  |  48.9+-2.5   45.1+-2.9  |    1.196    1.175 |    6.08    2.12 |      0.235  0.181
+       64 |   25.9+-2.2    35.5+-3.0  |  49.6+-2.7   49.7+-2.7  |    1.084    1.087 |    4.90    1.29 |      0.236  0.217
+      100 |   20.5+-1.3    23.8+-3.0  |  50.0+-2.8   51.0+-3.5  |    1.000    0.995 |    5.75    0.99 |      0.232  0.206
+      144 |   17.2+-1.3    17.0+-1.0  |  49.0+-3.2   48.0+-2.3  |    1.002    1.007 |    5.72    0.79 |      0.257  0.214
+      225 |   12.6+-1.6    13.2+-1.9  |  45.1+-5.5   47.7+-6.6  |    0.908    0.932 |    5.36    0.55 |      0.367  0.261
+
+== max_room_area (mean +/- sd over 30 seeds; ms = median; uneven = room_spread_cv, lower is more even)
+    value |    rooms RRM    rooms BSP |   walk% RRM   walk% BSP | path RRM path BSP |  ms RRM  ms BSP | uneven RRM    BSP
+       36 |   64.0+-0.0    49.9+-3.8  |  38.8+-0.2   31.5+-2.1  |    1.188    1.186 |    3.99    2.11 |      0.174  0.260
+       64 |   55.5+-2.7    49.9+-3.8  |  45.1+-2.0   39.7+-2.6  |    1.222    1.167 |    6.47    2.16 |      0.164  0.220
+      100 |   44.6+-2.1    49.9+-3.8  |  47.8+-1.9   43.7+-2.9  |    1.195    1.169 |    6.63    2.42 |      0.181  0.188
+      225 |   33.1+-2.3    49.9+-3.8  |  48.9+-2.5   45.1+-2.9  |    1.196    1.175 |    5.17    1.92 |      0.235  0.181
+      400 |   26.6+-3.4    49.9+-3.8  |  51.5+-2.2   45.0+-2.8  |    1.109    1.165 |    4.79    1.87 |      0.253  0.180
+      900 |   21.1+-3.2    49.9+-3.8  |  54.2+-4.7   45.0+-2.8  |    1.067    1.165 |    4.83    2.08 |      0.317  0.180
+     1600 |   18.3+-4.0    49.9+-3.8  |  53.0+-5.2   45.0+-2.8  |    1.049    1.165 |    5.41    2.09 |      0.382  0.180
+
+== max_depth (mean +/- sd over 30 seeds; ms = median; uneven = room_spread_cv, lower is more even)
+    value |    rooms RRM    rooms BSP |   walk% RRM   walk% BSP | path RRM path BSP |  ms RRM  ms BSP | uneven RRM    BSP
+        0 |    1.0+-0.0     1.0+-0.0  |   2.2+-0.9    2.2+-0.9  |      nan      nan |    0.07    0.06 |      3.092  2.951
+        1 |    2.0+-0.0     2.0+-0.0  |   4.9+-1.1    5.3+-1.4  |    0.687    0.885 |    0.11    0.12 |      2.251  2.243
+        2 |    4.0+-0.0     4.0+-0.0  |   9.1+-1.8   10.5+-1.6  |    0.755    0.926 |    0.17    0.19 |      1.445  1.415
+        3 |    8.0+-0.0     8.0+-0.0  |  17.8+-2.6   18.5+-1.9  |    0.845    0.949 |    0.30    0.30 |      0.905  0.896
+        4 |   16.0+-0.0    16.0+-0.2  |  30.8+-2.9   30.0+-3.4  |    1.001    1.053 |    0.68    0.55 |      0.518  0.506
+        5 |   29.9+-1.9    31.0+-1.2  |  46.3+-2.9   38.0+-3.2  |    1.115    1.067 |    3.55    1.33 |      0.260  0.306
+        6 |   33.1+-2.3    49.9+-3.8  |  48.9+-2.5   45.1+-2.9  |    1.196    1.175 |    5.67    2.05 |      0.235  0.181
+        7 |   37.0+-2.3    55.9+-4.0  |  52.1+-2.2   47.0+-2.0  |    1.170    1.181 |   11.73    3.02 |      0.205  0.159
+        8 |   39.7+-2.4    56.8+-3.3  |  54.1+-2.2   47.3+-1.9  |    1.180    1.185 |   24.17    2.88 |      0.183  0.152
+
+relative spread (sd/mean): 17 of 33 settings are not near the room cap
+  rooms          BSP steadier than RRM in 10 of 17
+  walkable_pct   BSP steadier than RRM in 6 of 17
+
+failure / edge-case audit from the CSV
+  rooms over the cap:                 0
+  runs with no rooms:                 0
+  room area outside the input range:  0
+  spanning tree not rooms-1 edges:    0
+  runs with no path metric:           60  (all at max_depth=0: True)
+  BSP runs with empty leaves:         0  (of 990 BSP runs)
+
+regeneration audit (checks the CSV cannot do: reachability, reproducibility)
+  regenerated 290 runs (board side <= 256, seeds 0-4)
+  not reproducible from its seed: 0
+  runs with an unreachable room:  0
+
+total problems found: 0
+
+charts:
+  wrote results\figures\01_distributions_baseline.png
+  wrote results\figures\02_sweeps_mean_sd.png
+  wrote results\figures\03_variability.png
+  wrote results\figures\04_anomalies.png
