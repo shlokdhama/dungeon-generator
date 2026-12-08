@@ -6,6 +6,16 @@ A comparison of two ways to generate dungeon maps: random room placement (RRM) a
 
 How can recursive spatial partitioning and probabilistic methods be combined to generate diverse, structurally coherent and connected dungeon layouts?
 
+## Sample maps
+
+Both maps use the baseline settings and seed 12. Blue is room, yellow is corridor, and the faint lines on the BSP map show its regions.
+
+| RRM: 34 rooms, 49.4% walkable | BSP: 47 rooms, 45.1% walkable |
+|---|---|
+| ![RRM sample map](results/figures/samples/baseline_rrm.png) | ![BSP sample map](results/figures/samples/baseline_bsp.png) |
+
+See [more samples at other settings](results/README.md#sample-maps).
+
 ## Key results
 
 At the baseline (80×80 board, room area 36–225 cells, max depth 6), averaged over 300 seeds:

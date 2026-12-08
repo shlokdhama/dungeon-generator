@@ -30,6 +30,50 @@ Runtimes vary between sessions on the same machine: the earlier 30-seed sweep me
 
 ![Distribution of each metric at the baseline, 30 seeds](figures/01_distributions_baseline.png)
 
+## Sample maps
+
+All samples use seed 12. Of the 30 sweep seeds, it is the one whose baseline room count, walkable ratio and path length are closest to the 300-seed averages for both algorithms. These are single maps, so use the tables for conclusions.
+
+Blue is room, yellow is corridor, and the faint lines on the BSP maps show its regions. Each group after the first changes one input from the baseline.
+
+### Baseline
+
+80×80 board, room area 36–225, max depth 6.
+
+| RRM: 34 rooms, 49.4% walkable | BSP: 47 rooms, 45.1% walkable |
+|---|---|
+| ![RRM, baseline](figures/samples/baseline_rrm.png) | ![BSP, baseline](figures/samples/baseline_bsp.png) |
+
+### Max room area 900
+
+RRM places some much larger rooms. BSP barely changes, because its regions limit room size.
+
+| RRM: 23 rooms, 56.6% walkable | BSP: 47 rooms, 45.4% walkable |
+|---|---|
+| ![RRM, max room area 900](figures/samples/max_area_900_rrm.png) | ![BSP, max room area 900](figures/samples/max_area_900_bsp.png) |
+
+### Min room area 4
+
+Both reach the 64-room cap, but BSP leaves much more of the board empty.
+
+| RRM: 64 rooms, 51.9% walkable | BSP: 64 rooms, 27.1% walkable |
+|---|---|
+| ![RRM, min room area 4](figures/samples/min_area_4_rrm.png) | ![BSP, min room area 4](figures/samples/min_area_4_bsp.png) |
+
+### 128×128 board
+
+With more space, both reach the 64-room cap.
+
+| RRM: 64 rooms, 41.9% walkable | BSP: 64 rooms, 34.3% walkable |
+|---|---|
+| ![RRM, 128×128 board](figures/samples/board_128_rrm.png) | ![BSP, 128×128 board](figures/samples/board_128_bsp.png) |
+
+To redraw one, for example the RRM map at max room area 900:
+
+```
+python src/visualize.py rrm 12 --max-depth 6 --max-room-area 900
+```
+
 ## How each input changes the result
 
 ![Each metric across the four sweeps](figures/02_sweeps_mean_sd.png)
